@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5f7fb">
+  <meta name="description" content="Слово за слово — Telegram Mini App для игры в слова вдвоём.">
+  <title>Слово за слово — Telegram Mini App</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #25304a;
+      --muted: #8c95a9;
+      --line: #e9edf4;
+      --blue: #4388f5;
+      --blue-dark: #2870e8;
+      --blue-soft: #edf4ff;
+      --lavender: #eeeaff;
+      --green: #28b98b;
+      --red: #f47e87;
+      --shadow: 0 24px 70px rgba(47, 68, 109, .11), 0 3px 12px rgba(47, 68, 109, .05);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      padding: 34px 22px;
+      display: grid;
+      place-items: center;
+      overflow-x: hidden;
+      background:
+        radial-gradient(ellipse at 9% 13%, rgba(196, 224, 255, .54), transparent 31%),
+        radial-gradient(ellipse at 91% 87%, rgba(225, 214, 255, .55), transparent 30%),
+        #f5f7fb;
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    .app {
+      width: min(100%, 1000px);
+      min-height: 700px;
+      display: grid;
+      grid-template-columns: 330px minmax(0, 1fr);
+      overflow: hidden;
+      border: 1px solid rgba(226, 232, 242, .85);
+      border-radius: 27px;
+      background: #fff;
+      box-shadow: var(--shadow);
+      animation: app-in .65s cubic-bezier(.2,.8,.2,1) both;
+    }
+
+    .sidebar {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      padding: 28px 24px 22px;
+      overflow: hidden;
+      background: linear-gradient(155deg, #f8faff 0%, #f6f7ff 62%, #f3f0ff 100%);
+      border-right: 1px solid #edf0f6;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 2px 25px;
+      border-bottom: 1px solid rgba(222, 228, 240, .8);
+    }
+
+    .brand-icon, .bot-avatar {
+      display: grid;
+      flex: 0 0 auto;
+      place-items: center;
+      color: white;
+      background: linear-gradient(145deg, #65a6ff, #3978ed);
+      box-shadow: 0 7px 16px rgba(66, 133, 239, .24);
+    }
+
+    .brand-icon { width: 43px; height: 43px; border-radius: 15px; }
+    .brand-icon svg { width: 23px; height: 23px; }
+    .brand-title { font-size: 15px; font-weight: 750; letter-spacing: -.3px; }
+    .brand-caption { margin-top: 3px; color: var(--muted); font-size: 11px; }
+
+    .side-label {
+      margin: 26px 0 12px 3px;
+      color: #a0a8b8;
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: 1.25px;
+      text-transform: uppercase;
+    }
+
+    .player-card {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      margin-bottom: 9px;
+      padding: 12px;
+      border: 1px solid transparent;
+      border-radius: 16px;
+      transition: background .25s, border-color .25s, transform .25s;
+    }
+
+    .player-card.active {
+      border-color: #e5edff;
+      background: rgba(255,255,255,.82);
+      box-shadow: 0 5px 16px rgba(62, 99, 164, .06);
+      transform: translateX(2px);
+    }
+
+    .player-avatar {
+      position: relative;
+      display: grid;
+      width: 42px;
+      height: 42px;
+      flex: 0 0 auto;
+      place-items: center;
+      border-radius: 14px;
+      font-size: 18px;
+    }
+
+    #player-card-1 .player-avatar { background: #e9e5ff; }
+    #player-card-2 .player-avatar { background: #ffeddc; }
+    .player-info { min-width: 0; flex: 1; }
+    .player-name { font-size: 13px; font-weight: 730; }
+    .player-status { margin-top: 4px; color: var(--muted); font-size: 11px; }
+    .turn-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 4px #e6f8f2;
+      opacity: 0;
+      transition: opacity .2s;
+    }
+    .player-card.active .turn-dot { opacity: 1; }
+
+    .side-spacer { flex: 1; min-height: 30px; }
+
+    .tip-card {
+      position: relative;
+      padding: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(225, 224, 250, .85);
+      border-radius: 18px;
+      background: rgba(255,255,255,.7);
+    }
+    .tip-card::after {
+      position: absolute;
+      top: -19px;
+      right: -14px;
+      width: 75px;
+      height: 75px;
+      border-radius: 50%;
+      background: #eeebff;
+      content: "";
+    }
+    .tip-icon { position: relative; z-index: 1; font-size: 18px; }
+    .tip-title { position: relative; z-index: 1; margin: 9px 0 5px; font-size: 12px; font-weight: 750; }
+    .tip-text { position: relative; z-index: 1; margin: 0; color: #858da0; font-size: 11px; line-height: 1.55; }
+    .side-footer { padding-top: 17px; color: #a4abba; text-align: center; font-size: 10px; }
+
+    .main {
+      display: flex;
+      min-width: 0;
+      flex-direction: column;
+      background: #fff;
+    }
+
+    .chat-header {
+      display: flex;
+      height: 78px;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 12px;
+      padding: 0 27px;
+      border-bottom: 1px solid #f0f2f6;
+    }
+    .bot-avatar { width: 42px; height: 42px; border-radius: 50%; }
+    .bot-avatar svg { width: 23px; height: 23px; }
+    .header-copy { min-width: 0; flex: 1; }
+    .header-name { font-size: 14px; font-weight: 750; }
+    .header-status { display: flex; align-items: center; gap: 5px; margin-top: 4px; color: #929bad; font-size: 11px; }
+    .online-dot { width: 6px; height: 6px; border-radius: 50%; background: #34c990; }
+    .header-menu {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: #939caf;
+      cursor: pointer;
+    }
+    .header-menu:hover { background: #f5f7fb; }
+
+    .conversation {
+      position: relative;
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      align-items: center;
+      padding: 27px 28px 25px;
+      overflow-y: auto;
+      background-image: radial-gradient(#eef1f7 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+
+    .date-pill {
+      margin-bottom: 19px;
+      padding: 6px 12px;
+      border: 1px solid rgba(235, 238, 245, .9);
+      border-radius: 20px;
+      background: rgba(255,255,255,.88);
+      color: #a0a8b6;
+      font-size: 10px;
+      font-weight: 650;
+      box-shadow: 0 2px 7px rgba(50,65,90,.03);
+    }
+
+    .bot-message {
+      align-self: flex-start;
+      max-width: 88%;
+      margin-bottom: 17px;
+      padding: 13px 15px 11px;
+      border: 1px solid rgba(232, 237, 246, .8);
+      border-radius: 5px 17px 17px 17px;
+      background: rgba(255,255,255,.96);
+      color: #536078;
+      font-size: 12px;
+      line-height: 1.6;
+      box-shadow: 0 5px 13px rgba(48, 65, 98, .045);
+      animation: bubble-in .35s ease both;
+    }
+    .bot-message strong { color: var(--ink); }
+    .bot-message .message-time { display: block; margin-top: 4px; color: #abb2c0; text-align: right; font-size: 9px; }
+
+    .game-panel {
+      width: min(100%, 540px);
+      margin-top: auto;
+      padding: 19px 21px 17px;
+      border: 1px solid #ebeff6;
+      border-radius: 23px;
+      background: rgba(255,255,255,.96);
+      box-shadow: 0 12px 32px rgba(48, 67, 109, .075);
+      animation: panel-in .4s cubic-bezier(.2,.8,.2,1) both;
+    }
+
+    .panel-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .eyebrow { color: #a2aabb; font-size: 9px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; }
+    .game-title { margin: 5px 0 0; font-size: 17px; font-weight: 770; letter-spacing: -.45px; }
+    .turn-chip {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border: 1px solid #e8f4ef;
+      border-radius: 20px;
+      background: #f2fbf7;
+      color: #399775;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .turn-chip .online-dot { width: 6px; height: 6px; }
+
+    .word-slots {
+      display: flex;
+      min-height: 66px;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 12px 0 13px;
+    }
+    .revealed-letter {
+      display: grid;
+      min-width: 39px;
+      height: 39px;
+      place-items: center;
+      padding: 0 11px;
+      border: 1px solid #c9efdf;
+      border-radius: 12px;
+      background: #eefaf5;
+      color: #269e79;
+      font-size: 18px;
+      font-weight: 780;
+      text-transform: uppercase;
+      animation: slot-in .28s cubic-bezier(.2,.8,.2,1) both;
+    }
+    .revealed-empty { color: #a0a8b8; font-size: 11px; }
+
+    .game-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .mistakes-label { color: #929bad; font-size: 10px; }
+
+    .lobby-browser { margin-top: 21px; }
+    .lobby-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .lobby-refresh { padding: 4px 0 4px 8px; border: 0; background: transparent; color: var(--blue); font-size: 10px; font-weight: 700; cursor: pointer; }
+    .lobby-refresh:hover { color: var(--blue-dark); }
+    .lobby-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 10px 11px; border: 1px solid #ebeff6; border-radius: 12px; background: #fff; }
+    .lobby-info { display: grid; min-width: 0; gap: 4px; }
+    .lobby-info strong { overflow: hidden; color: #4a5870; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+    .lobby-info span, .lobby-empty { color: #a0a8b8; font-size: 10px; }
+    .lobby-empty { margin: 11px 0 0; }
+    .lobby-join { min-height: 34px; flex: 0 0 auto; padding: 0 11px; font-size: 10px; }
+
+    .keyboard {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 16px;
+    }
+    .key {
+      width: 33px;
+      height: 37px;
+      padding: 0;
+      border: 1px solid #e7ebf2;
+      border-radius: 10px;
+      background: #fff;
+      color: #59657b;
+      font-size: 13px;
+      font-weight: 680;
+      cursor: pointer;
+      box-shadow: 0 2px 3px rgba(32, 48, 78, .025);
+      transition: transform .14s, background .14s, border-color .14s, color .14s, box-shadow .14s;
+    }
+    .key:hover:not(:disabled) {
+      transform: translateY(-2px);
+      border-color: #b7d1ff;
+      background: #f3f7ff;
+      color: var(--blue);
+      box-shadow: 0 4px 9px rgba(55, 119, 222, .1);
+    }
+    .key:active:not(:disabled) { transform: scale(.93); }
+    .key:disabled { background: #f4f6f9; color: #c1c7d2; cursor: default; box-shadow: none; }
+    .key.correct { border-color: #c9efdf; background: #eefaf5; color: #32a980; }
+    .key.incorrect { border-color: #f5e1e3; background: #fbf5f5; color: #d7a1a5; }
+    .key:focus-visible, .primary-button:focus-visible, .secondary-button:focus-visible, .secret-input:focus-visible {
+      outline: 3px solid rgba(67, 136, 245, .28);
+      outline-offset: 2px;
+    }
+
+    .panel-hint { margin: 13px 0 0; color: #a0a7b5; text-align: center; font-size: 10px; }
+    .panel-hint kbd { padding: 2px 5px; border: 1px solid #e6eaf1; border-radius: 4px; background: #fafbfc; font-family: inherit; }
+
+    .setup-panel { padding: 23px; }
+    .setup-copy { margin: 10px 0 17px; color: #7d879b; font-size: 12px; line-height: 1.65; }
+    .setup-copy strong { color: var(--ink); }
+    .input-wrap { position: relative; }
+    .secret-input {
+      width: 100%;
+      height: 48px;
+      padding: 0 45px 0 14px;
+      border: 1px solid #e4e9f1;
+      border-radius: 13px;
+      background: #fbfcfe;
+      color: var(--ink);
+      font-size: 14px;
+      letter-spacing: .3px;
+      transition: border-color .18s, box-shadow .18s;
+    }
+    .secret-input::placeholder { color: #aeb5c2; }
+    .secret-input:focus { border-color: #a9c8ff; outline: 0; box-shadow: 0 0 0 3px rgba(67,136,245,.1); }
+    .visibility-button {
+      position: absolute;
+      top: 0;
+      right: 3px;
+      display: grid;
+      width: 42px;
+      height: 48px;
+      place-items: center;
+      border: 0;
+      background: transparent;
+      color: #a0a8b8;
+      cursor: pointer;
+    }
+    .setup-error { min-height: 17px; margin: 6px 2px 0; color: #e36d77; font-size: 10px; }
+    .setup-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+    .privacy-note { color: #9da5b3; font-size: 10px; line-height: 1.4; }
+
+    .primary-button, .secondary-button {
+      display: inline-flex;
+      min-height: 42px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 17px;
+      border: 0;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 750;
+      cursor: pointer;
+      transition: transform .15s, box-shadow .15s, background .15s;
+    }
+    .primary-button { background: linear-gradient(135deg, #5799fb, #397bea); color: white; box-shadow: 0 6px 14px rgba(64, 130, 238, .23); }
+    .primary-button:hover { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(64, 130, 238, .3); }
+    .primary-button:active, .secondary-button:active { transform: scale(.98); }
+    .secondary-button { border: 1px solid #e5eaf2; background: white; color: #69758b; }
+    .secondary-button:hover { background: #f7f9fc; }
+
+    .handoff-panel { padding: 27px 23px; text-align: center; }
+    .handoff-icon {
+      display: grid;
+      width: 61px;
+      height: 61px;
+      place-items: center;
+      margin: 0 auto 13px;
+      border: 1px solid #e8e4ff;
+      border-radius: 21px;
+      background: linear-gradient(145deg, #f4f1ff, #eae8ff);
+      color: #8171d8;
+      font-size: 26px;
+      animation: bob 2.5s ease-in-out infinite;
+    }
+    .handoff-title { margin: 0; font-size: 18px; font-weight: 780; letter-spacing: -.4px; }
+    .handoff-text { max-width: 340px; margin: 9px auto 18px; color: #828ca0; font-size: 12px; line-height: 1.6; }
+    .handoff-panel .primary-button { min-width: 190px; }
+
+    .result-icon {
+      display: grid;
+      width: 54px;
+      height: 54px;
+      place-items: center;
+      margin: 0 auto 11px;
+      border-radius: 19px;
+      background: #fff3da;
+      font-size: 24px;
+      animation: result-pop .45s cubic-bezier(.2,.8,.2,1) both;
+    }
+    .result-icon.lost { background: #fff0f1; }
+    .result-word { margin: 11px 0 0; color: #8b95a8; font-size: 11px; }
+    .result-word strong { color: #3a4964; letter-spacing: 1px; }
+    .result-actions { display: flex; justify-content: center; gap: 9px; margin-top: 19px; }
+
+    .composer {
+      display: flex;
+      min-height: 53px;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-top: 1px solid #f1f3f7;
+      color: #a1a9b7;
+      font-size: 10px;
+    }
+    .composer svg { width: 13px; height: 13px; color: #8aa8d8; }
+    .toast {
+      position: fixed;
+      z-index: 5;
+      right: 24px;
+      bottom: 24px;
+      max-width: min(360px, calc(100vw - 32px));
+      padding: 12px 16px;
+      border: 1px solid #e5ecf7;
+      border-radius: 13px;
+      background: white;
+      color: #526079;
+      font-size: 12px;
+      box-shadow: 0 10px 35px rgba(34, 52, 86, .14);
+      animation: toast-in .25s ease both;
+    }
+
+    @keyframes app-in { from { opacity: 0; transform: translateY(14px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes bubble-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes panel-in { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes slot-in { from { opacity: 0; transform: translateY(5px) scale(.85); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes nudge { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+    @keyframes bob { 50% { transform: translateY(-4px) rotate(2deg); } }
+    @keyframes result-pop { from { opacity: 0; transform: scale(.65) rotate(-8deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    @media (max-width: 760px) {
+      body { display: block; padding: 14px; }
+      .app { width: min(100%, 560px); min-height: min(850px, calc(100vh - 28px)); min-height: min(850px, calc(100dvh - 28px)); grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); margin: 0 auto; border-radius: 22px; }
+      .sidebar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 13px 15px; border-right: 0; border-bottom: 1px solid #edf0f6; }
+      .brand { grid-column: 1 / -1; padding: 0 0 10px; }
+      .brand-icon { width: 37px; height: 37px; border-radius: 13px; }
+      .brand-icon svg { width: 20px; height: 20px; }
+      .brand-caption { display: none; }
+      .side-label, .side-spacer, .tip-card, .side-footer { display: none; }
+      .player-card { gap: 7px; margin: 0; padding: 7px; border-radius: 12px; }
+      .player-avatar { width: 33px; height: 33px; border-radius: 11px; font-size: 15px; }
+      .player-name { font-size: 11px; }
+      .player-status { margin-top: 2px; font-size: 9px; }
+      .player-card.active { transform: none; }
+      .chat-header { height: 63px; padding: 0 18px; }
+      .bot-avatar { width: 36px; height: 36px; }
+      .conversation { min-height: 440px; padding: 19px 14px 15px; }
+      .date-pill { margin-bottom: 14px; }
+      .bot-message { max-width: 94%; padding: 11px 12px 9px; font-size: 11px; }
+      .game-panel { padding: 16px 13px 14px; border-radius: 19px; }
+      .setup-panel, .handoff-panel { padding: 20px 16px; }
+      .game-title { font-size: 15px; }
+      .keyboard { gap: 5px; margin-top: 13px; }
+      .key { width: clamp(25px, 8vw, 34px); height: 35px; border-radius: 9px; font-size: 12px; }
+      .composer { min-height: 45px; }
+    }
+
+    @media (max-width: 370px) {
+      body { padding: 8px; }
+      .app { min-height: calc(100vh - 16px); min-height: calc(100dvh - 16px); }
+      .conversation { padding-right: 10px; padding-left: 10px; }
+      .key { width: 26px; height: 33px; }
+      .game-meta { font-size: 9px; }
+      .setup-actions { align-items: flex-end; }
+      .privacy-note { max-width: 105px; }
+      .primary-button, .secondary-button { padding: 0 12px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Игроки и правила">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M5 7.5h14A2.5 2.5 0 0 1 21.5 10v7a2.5 2.5 0 0 1-2.5 2.5H9l-5.5 2V10A2.5 2.5 0 0 1 6 7.5Z" fill="currentColor" opacity=".92"/><path d="m8 3 2 2m6-2-2 2" stroke="white" stroke-width="1.7" stroke-linecap="round"/><circle cx="9.5" cy="12.5" r="1" fill="#4388f5"/><circle cx="14.5" cy="12.5" r="1" fill="#4388f5"/></svg>
+        </div>
+        <div><div class="brand-title">Слово за слово</div><div class="brand-caption">Мини-игра для двоих</div></div>
+      </div>
+
+      <div class="side-label">Игроки</div>
+      <div class="player-card active" id="player-card-1">
+        <div class="player-avatar" aria-hidden="true">🧑🏻‍🚀</div>
+        <div class="player-info"><div class="player-name">Игрок 1</div><div class="player-status" id="player-status-1">Ваш ход</div></div>
+        <span class="turn-dot" aria-hidden="true"></span>
+      </div>
+      <div class="player-card" id="player-card-2">
+        <div class="player-avatar" aria-hidden="true">🧑🏽‍🎨</div>
+        <div class="player-info"><div class="player-name">Игрок 2</div><div class="player-status" id="player-status-2">Ждёт очереди</div></div>
+        <span class="turn-dot" aria-hidden="true"></span>
+      </div>
+
+      <div class="side-spacer"></div>
+      <div class="tip-card">
+        <div class="tip-icon" aria-hidden="true">💡</div>
+        <div class="tip-title">Как играть?</div>
+        <p class="tip-text">Каждый загадывает слово для соперника. По очереди открывайте буквы. Ошибка стоит одного сердечка!</p>
+      </div>
+      <div class="side-footer">Telegram Mini App · игра в реальном времени</div>
+    </aside>
+
+    <main class="main">
+      <header class="chat-header">
+        <div class="bot-avatar" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M5 8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H9l-4 2v-5.2A3 3 0 0 1 5 15V8Z" fill="white"/><circle cx="9.5" cy="11.5" r="1.2" fill="#4388f5"/><circle cx="14.5" cy="11.5" r="1.2" fill="#4388f5"/><path d="M9.5 14.5c1.3 1 3.7 1 5 0" stroke="#4388f5" stroke-width="1.2" stroke-linecap="round"/></svg>
+        </div>
+        <div class="header-copy"><div class="header-name">Слово за слово</div>        <div class="header-status"><span class="online-dot"></span> подключение к игре</div></div>
+        <button class="header-menu" type="button" aria-label="Начать новую игру" title="Новая игра" id="new-game-top">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 7v5h-5M4.8 9A7.5 7.5 0 0 1 18 6l2 2M4 17v-5h5m10.2 3A7.5 7.5 0 0 1 6 18l-2-2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </header>
+
+      <section class="conversation" aria-live="polite">
+        <div class="date-pill">сегодня</div>
+        <div class="bot-message" id="bot-message">
+          Привет! Здесь каждый загадает слово для другого, а потом вы будете <strong>по очереди открывать буквы</strong>. Начнём с игрока 1!
+          <span class="message-time">только что</span>
+        </div>
+
+        <div class="game-panel" id="game-panel"></div>
+      </section>
+
+      <footer class="composer">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5a7.5 7.5 0 1 0 7.5 7.5M10 6v4l2.8 1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M14.5 2.5h3v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Telegram Mini App · игра в реальном времени</span>
+      </footer>
+    </main>
+  </div>
+
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/client.js" defer></script>
+</body>
+</html>
