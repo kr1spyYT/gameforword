@@ -9,7 +9,7 @@ const { Server } = require("socket.io");
 
 const PORT = Number(process.env.PORT || 3000);
 const BOT_TOKEN = process.env.BOT_TOKEN || "";
-const APP_URL = (process.env.APP_URL || `http://localhost:${PORT}`).replace(/\/+$/, "");
+const APP_URL = (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/+$/, "");
 const SESSION_SECRET = process.env.SESSION_SECRET || "";
 const DEV_AUTH = process.env.ALLOW_DEV_AUTH === "true" && process.env.NODE_ENV !== "production";
 

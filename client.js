@@ -411,11 +411,14 @@
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body)
     });
-    const result = await response.json();
+    const result = await readApiResponse(response);
     if (!response.ok) throw new Error(result.error || "Не удалось войти в игру.");
     user = result.user;
     if (result.botUsername) {
       document.querySelector(".header-status").innerHTML = `<span class="online-dot"></span> @${escapeHtml(result.botUsername)} · онлайн`;
+    }
+    if (typeof window.io !== "function") {
+      throw new Error("Сервер игры не подключён. Нужен работающий Node.js сервер с Socket.IO, а не только статический сайт Vercel.");
     }
     socket = window.io({ auth: { token: result.token } });
     socket.on("connect", async () => {
@@ -439,6 +442,18 @@
       renderOpenLobbies();
     });
     socket.on("connect_error", (error) => showError(error.message || "Не удалось подключиться к серверу игры."));
+  }
+
+  async function readApiResponse(response) {
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      throw new Error("Сервер игры не найден: Vercel опубликовал только статические файлы. Разверните проект как Node.js-сервис (например, на Render) и настройте домен бота на его HTTPS-адрес.");
+    }
+    try {
+      return await response.json();
+    } catch {
+      throw new Error("Сервер игры вернул некорректный ответ. Проверьте конфигурацию Node.js-сервиса.");
+    }
   }
 
   function showDevLogin() {
@@ -473,7 +488,7 @@
     }
     try {
       const response = await fetch("/api/config");
-      const config = await response.json();
+      const config = await readApiResponse(response);
       if (telegram?.initData) {
         await authenticate();
       } else if (config.devAuth) {
